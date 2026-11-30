@@ -2,5 +2,7 @@
   "name": "MathQuest Class 3",
   "description": "Interactive, child-friendly Class 3 Mathematics quiz adventure and practice game built from the Class 3 question bank.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
