@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { RotateCcw, Rocket, Home, BarChart3, Lightbulb, Star, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
+import { RotateCcw, Rocket, Home, BarChart3, Lightbulb, Star, CheckCircle2, XCircle, HelpCircle, Clock } from 'lucide-react';
 import { motion } from 'motion/react';
 import { QuizHistoryEntry, UserProgress } from '../types/quiz';
 import { Mascot } from './Mascot';
 import { ConfettiBurst } from './ConfettiBurst';
-import { getSmartTopicInsights } from '../utils/storage';
+import { formatDurationSeconds, getSmartTopicInsights } from '../utils/storage';
 
 interface CompletionViewProps {
   result: QuizHistoryEntry;
@@ -57,7 +57,18 @@ export const CompletionView: React.FC<CompletionViewProps> = ({
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-bold text-blue-600">{result.title}</p>
+          <p className="text-sm font-bold text-blue-600">
+            {result.title}
+            {result.totalTimeSeconds !== undefined && (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span className="inline-flex items-center gap-1 text-slate-500 tabular-nums">
+                  <Clock className="w-3.5 h-3.5" />
+                  {formatDurationSeconds(result.totalTimeSeconds)}
+                </span>
+              </>
+            )}
+          </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900">
             🎉 Amazing Work, Super Learner!
           </h1>

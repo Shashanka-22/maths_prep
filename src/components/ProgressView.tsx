@@ -2,26 +2,33 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Award,
+  BarChart2,
   CheckCircle2,
+  Clock,
   Flame,
   History,
   Lightbulb,
+  Play,
   Sparkles,
   Star,
   Trash2,
   Trophy,
   XCircle,
 } from 'lucide-react';
-import { Question, Topic, UserProgress } from '../types/quiz';
+import { Question, QuizSession, Topic, UserProgress } from '../types/quiz';
 import {
   ALL_TOPICS,
   BADGE_DEFINITIONS,
+  formatDurationSeconds,
   getSmartTopicInsights,
 } from '../utils/storage';
 import { generatePracticeQuestions } from '../data/practiceGenerator';
 
 interface ProgressViewProps {
   progress: UserProgress;
+  pausedSessions?: QuizSession[];
+  onResumeSession?: (session: QuizSession) => void;
+  onDeletePausedSession?: (sessionId: string) => void;
   onPracticeTopic: (title: string, questions: Question[]) => void;
   onResetProgress: () => void;
   onBack: () => void;
@@ -29,6 +36,9 @@ interface ProgressViewProps {
 
 export const ProgressView: React.FC<ProgressViewProps> = ({
   progress,
+  pausedSessions = [],
+  onResumeSession,
+  onDeletePausedSession,
   onPracticeTopic,
   onResetProgress,
   onBack,
@@ -42,6 +52,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 
   const insights = getSmartTopicInsights(progress);
   const unlockedSet = new Set(progress.unlockedBadges);
+  const recentChartEntries = progress.history.slice(0, 8).reverse();
 
   const handleQuickTopicPractice = (topic: Topic) => {
     const qs = generatePracticeQuestions({
@@ -68,7 +79,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             Your Learning Journey 🚀
           </h1>
           <p className="text-slate-600 mt-1">
-            Look how much you have explored, solved, and learned!
+            All your stars, paused quizzes, topic mastery, and completed history are saved automatically!
           </p>
         </div>
       </div>
@@ -84,7 +95,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             {progress.quizzesCompleted}
           </div>
           <div className="text-xs text-slate-500 mt-1 tabular-nums">
-            Best score: {progress.bestScorePercent}%
+            Best score: {progress.bestScorePercent}% ({progress.bestScoreLabel})
           </div>
         </div>
 
@@ -105,13 +116,13 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         <div className="bg-white border border-emerald-200 rounded-2xl p-5 shadow-sm">
           <div className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4" />
-            <span>Correct Answers</span>
+            <span>Questions Answered</span>
           </div>
           <div className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-1">
-            {progress.totalCorrect}
+            {progress.totalAttempted}
           </div>
           <div className="text-xs text-slate-500 mt-1 tabular-nums">
-            Out of {progress.totalAttempted} attempted
+            {progress.totalCorrect} correct · {progress.totalWrong} incorrect
           </div>
         </div>
 
@@ -124,10 +135,85 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             {accuracy}%
           </div>
           <div className="text-xs text-slate-500 mt-1 tabular-nums">
-            {progress.totalWrong} wrong (0 marks lost)
+            0 negative marks deducted
           </div>
         </div>
       </section>
+
+      {/* Paused / Unfinished Sessions */}
+      {pausedSessions.length > 0 && onResumeSession && (
+        <section className="bg-white border border-emerald-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-slate-900">
+              Unfinished & Paused Quizzes ⏸️
+            </h2>
+            <p className="text-sm text-slate-600 mt-0.5">
+              Continue any unfinished quiz right from the exact question you stopped at!
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {pausedSessions.map((ps) => {
+              const answered = Object.keys(ps.answers).length;
+              const total = ps.questions.length;
+              const remaining = Math.max(0, total - answered);
+              const pct = total > 0 ? Math.round((answered / total) * 100) : 0;
+              return (
+                <div
+                  key={ps.id}
+                  className="bg-emerald-50/50 border border-emerald-200 rounded-2xl p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-display font-bold text-slate-900 text-lg">
+                        {ps.title}
+                      </div>
+                      <div className="text-xs font-semibold text-slate-600 mt-0.5 tabular-nums">
+                        Score: {ps.scoreEarned}/{ps.totalPossibleMarks}
+                        <span aria-hidden="true"> · </span>
+                        Completed: {answered}/{total}
+                        <span aria-hidden="true"> · </span>
+                        Remaining: {remaining}
+                      </div>
+                    </div>
+                    {onDeletePausedSession && (
+                      <button
+                        type="button"
+                        onClick={() => onDeletePausedSession(ps.id)}
+                        aria-label={`Remove paused quiz ${ps.title}`}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="h-2.5 bg-white border border-emerald-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all"
+                      style={{ width: `${Math.max(pct, answered > 0 ? 5 : 0)}%` }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-xs font-bold text-slate-500 tabular-nums">
+                      Stopped at Question {ps.currentIndex + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onResumeSession(ps)}
+                      className="tactile-btn inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-sm px-4 py-2 rounded-xl cursor-pointer whitespace-nowrap"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-white" />
+                      <span>Continue Quiz</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Topics Mastered & Needs Practice */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -182,6 +268,51 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           )}
         </div>
       </section>
+
+      {/* Recent Accuracy Visual Chart */}
+      {recentChartEntries.length > 0 && (
+        <section className="bg-white border border-blue-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-slate-900 flex items-center gap-2">
+                <BarChart2 className="w-6 h-6 text-blue-600" />
+                <span>Recent Quiz Score Chart</span>
+              </h2>
+              <p className="text-sm text-slate-600 mt-0.5">
+                Accuracy across your last {recentChartEntries.length} completed quizzes
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-3 items-end h-44 pt-4 border-b border-slate-100 pb-2">
+            {recentChartEntries.map((entry, idx) => {
+              const barColor =
+                entry.accuracy >= 80
+                  ? 'bg-emerald-500'
+                  : entry.accuracy >= 50
+                  ? 'bg-blue-500'
+                  : 'bg-amber-500';
+              return (
+                <div key={entry.id} className="flex flex-col items-center justify-end h-full gap-1.5">
+                  <span className="text-xs font-bold text-slate-700 tabular-nums">
+                    {entry.accuracy}%
+                  </span>
+                  <div className="w-full max-w-[44px] flex-1 flex items-end bg-slate-100 rounded-t-xl overflow-hidden">
+                    <div
+                      className={`w-full ${barColor} rounded-t-xl transition-all duration-500`}
+                      style={{ height: `${Math.max(8, entry.accuracy)}%` }}
+                      title={`${entry.title}: ${entry.accuracy}%`}
+                    />
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                    Quiz {idx + 1}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Topic Progress Bars */}
       <section className="bg-white border border-blue-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
@@ -283,33 +414,57 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         </div>
       </section>
 
-      {/* Quiz History */}
+      {/* Permanent Completed Quiz History */}
       <section className="bg-white border border-blue-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
-        <h2 className="font-display text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <History className="w-6 h-6 text-blue-600" />
-          <span>Recent Quizzes & Practice</span>
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <History className="w-6 h-6 text-blue-600" />
+            <span>Completed Quiz History</span>
+          </h2>
+          {progress.history.length > 0 && (
+            <span className="text-xs font-bold text-slate-500 tabular-nums">
+              {progress.history.length} saved record{progress.history.length === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
 
         {progress.history.length === 0 ? (
           <p className="text-slate-600 text-sm">
-            Finish your first quiz to see your scores and stars appear here!
+            Finish your first quiz to see your scores, time taken, and stars permanently saved here!
           </p>
         ) : (
           <div className="divide-y divide-slate-100">
             {progress.history.map((entry) => (
               <div
                 key={entry.id}
-                className="py-3.5 flex flex-wrap items-center justify-between gap-3"
+                className="py-4 flex flex-wrap items-center justify-between gap-3"
               >
-                <div>
+                <div className="space-y-0.5">
                   <div className="font-bold text-slate-900">{entry.title}</div>
-                  <div className="text-xs text-slate-500">
-                    {new Date(entry.completedAt).toLocaleDateString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                  <div className="text-xs text-slate-500 tabular-nums flex flex-wrap items-center gap-x-2">
+                    <span>
+                      {new Date(entry.completedAt).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {entry.correctCount} correct, {entry.wrongCount} wrong
+                      {entry.unansweredCount > 0 ? `, ${entry.unansweredCount} skipped` : ''}
+                    </span>
+                    {entry.totalTimeSeconds !== undefined && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {formatDurationSeconds(entry.totalTimeSeconds)}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-4 font-display font-bold text-sm tabular-nums">

@@ -1,6 +1,14 @@
-import { BadgeDef, Question, QuizHistoryEntry, Topic, TopicStat, UserProgress } from '../types/quiz';
+import {
+  BadgeDef,
+  QuizHistoryEntry,
+  Topic,
+  TopicStat,
+  UserPreferences,
+  UserProgress,
+} from '../types/quiz';
 
-const STORAGE_KEY = 'mathquest_class3_progress_v1';
+export const LEGACY_PROGRESS_KEY = 'mathquest_class3_progress_v1';
+const PREFERENCES_KEY = 'mathquest_class3_prefs_v1';
 
 export const ALL_TOPICS: Topic[] = [
   'Addition',
@@ -106,48 +114,78 @@ export function createInitialProgress(): UserProgress {
   };
 }
 
-export function loadProgress(): UserProgress {
-  if (typeof window === 'undefined') return createInitialProgress();
+export function normalizeProgress(parsed?: Partial<UserProgress> | null): UserProgress {
+  const base = createInitialProgress();
+  if (!parsed) return base;
+  return {
+    ...base,
+    ...parsed,
+    topicStats: {
+      ...base.topicStats,
+      ...(parsed.topicStats || {}),
+    },
+    completedPaperIds: Array.isArray(parsed.completedPaperIds) ? parsed.completedPaperIds : [],
+    wrongQuestionIds: Array.isArray(parsed.wrongQuestionIds) ? parsed.wrongQuestionIds : [],
+    retriedMasteredIds: Array.isArray(parsed.retriedMasteredIds) ? parsed.retriedMasteredIds : [],
+    unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
+    history: Array.isArray(parsed.history) ? parsed.history : [],
+    customWrongQuestions:
+      parsed.customWrongQuestions && typeof parsed.customWrongQuestions === 'object'
+        ? parsed.customWrongQuestions
+        : {},
+  };
+}
+
+export function createDefaultPreferences(): UserPreferences {
+  return {
+    soundEnabled: true,
+    practice: {
+      difficulty: 'mixed',
+      topic: 'random',
+      count: 10,
+    },
+  };
+}
+
+export function loadPreferences(): UserPreferences {
+  const defaults = createDefaultPreferences();
+  if (typeof window === 'undefined') return defaults;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialProgress();
-    const parsed = JSON.parse(raw) as Partial<UserProgress>;
-    const base = createInitialProgress();
+    const raw = window.localStorage.getItem(PREFERENCES_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     return {
-      ...base,
-      ...parsed,
-      topicStats: {
-        ...base.topicStats,
-        ...(parsed.topicStats || {}),
+      soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : defaults.soundEnabled,
+      practice: {
+        difficulty: parsed.practice?.difficulty ?? defaults.practice.difficulty,
+        topic: parsed.practice?.topic ?? defaults.practice.topic,
+        count: typeof parsed.practice?.count === 'number' ? parsed.practice.count : defaults.practice.count,
       },
-      completedPaperIds: Array.isArray(parsed.completedPaperIds) ? parsed.completedPaperIds : [],
-      wrongQuestionIds: Array.isArray(parsed.wrongQuestionIds) ? parsed.wrongQuestionIds : [],
-      retriedMasteredIds: Array.isArray(parsed.retriedMasteredIds) ? parsed.retriedMasteredIds : [],
-      unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
-      history: Array.isArray(parsed.history) ? parsed.history : [],
-      customWrongQuestions:
-        parsed.customWrongQuestions && typeof parsed.customWrongQuestions === 'object'
-          ? parsed.customWrongQuestions
-          : {},
     };
   } catch {
-    return createInitialProgress();
+    return defaults;
   }
 }
 
-export function saveProgress(progress: UserProgress): void {
+export function savePreferences(prefs: UserPreferences): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify(prefs));
   } catch {
-    // ignore storage quota errors gracefully
+    // ignore quota errors
   }
 }
 
-export function clearProgress(): UserProgress {
-  const fresh = createInitialProgress();
-  saveProgress(fresh);
-  return fresh;
+export function readLegacyLocalProgress(): UserProgress | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(LEGACY_PROGRESS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserProgress>;
+    return normalizeProgress(parsed);
+  } catch {
+    return null;
+  }
 }
 
 function getTodayDateString(): string {
@@ -230,5 +268,17 @@ export function appendHistoryEntry(
   history: QuizHistoryEntry[],
   entry: QuizHistoryEntry
 ): QuizHistoryEntry[] {
-  return [entry, ...history].slice(0, 30);
+  const withoutDup = history.filter((h) => h.id !== entry.id);
+  return [entry, ...withoutDup];
+}
+
+export function formatDurationSeconds(seconds?: number): string {
+  if (seconds === undefined || seconds === null || Number.isNaN(seconds)) {
+    return '—';
+  }
+  const total = Math.max(0, Math.round(seconds));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  if (mins === 0) return `${secs}s`;
+  return `${mins}m ${secs}s`;
 }

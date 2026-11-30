@@ -121,6 +121,7 @@ export interface Question {
 
 export type AppView =
   | 'home'
+  | 'resume'
   | 'paper-map'
   | 'quiz'
   | 'completion'
@@ -172,28 +173,47 @@ export type QuizMode =
   | 'practice'
   | 'retry';
 
+export type QuizSessionStatus = 'active' | 'paused' | 'completed';
+
 export interface SubmittedAnswer {
   questionId: string;
   selectedIndex: number;
   isCorrect: boolean;
   marksEarned: number;
+  submittedAt?: number;
+  explanationShown?: boolean;
 }
 
 export interface QuizSession {
   id: string;
   title: string;
   mode: QuizMode;
+  status: QuizSessionStatus;
+  topicLabel?: string;
+  difficultyLabel?: Difficulty | 'mixed';
+  paperSetLabel?: string;
   questions: Question[];
   currentIndex: number;
+  pendingSelectedIndex: number | null;
   answers: Record<string, SubmittedAnswer>;
+  scoreEarned: number;
+  totalPossibleMarks: number;
+  completedQuestionIds: string[];
+  talliedQuestionIds?: string[];
   startedAt: number;
+  lastActiveAt: number;
+  activeElapsedMs: number;
   completedAt?: number;
+  totalTimeSeconds?: number;
 }
 
 export interface QuizHistoryEntry {
   id: string;
+  sessionId?: string;
   title: string;
   mode: QuizMode;
+  topic?: string;
+  difficulty?: string;
   score: number;
   totalMarks: number;
   correctCount: number;
@@ -201,6 +221,8 @@ export interface QuizHistoryEntry {
   unansweredCount: number;
   accuracy: number;
   starsEarned: number;
+  totalTimeSeconds?: number;
+  topicBreakdown?: Partial<Record<Topic, TopicStat>>;
   completedAt: string;
 }
 
@@ -215,6 +237,17 @@ export interface BadgeDef {
   description: string;
   emoji: string;
   color: string;
+}
+
+export interface PracticePreferences {
+  difficulty: Difficulty | 'mixed';
+  topic: Topic | 'random';
+  count: number;
+}
+
+export interface UserPreferences {
+  soundEnabled: boolean;
+  practice: PracticePreferences;
 }
 
 export interface UserProgress {
@@ -237,3 +270,4 @@ export interface UserProgress {
   soundEnabled: boolean;
   customWrongQuestions?: Record<string, Question>;
 }
+

@@ -21,6 +21,8 @@ import { playSound, speakQuestion, stopSpeaking } from '../utils/sound';
 interface QuizViewProps {
   session: QuizSession;
   soundEnabled: boolean;
+  saveStatus: 'saving' | 'saved';
+  onSelectOption: (selectedIndex: number) => void;
   onSubmitAnswer: (question: Question, selectedIndex: number) => SubmittedAnswer;
   onChangeIndex: (newIndex: number) => void;
   onFinishQuiz: () => void;
@@ -45,6 +47,8 @@ const WRONG_ENCOURAGEMENTS = [
 export const QuizView: React.FC<QuizViewProps> = ({
   session,
   soundEnabled,
+  saveStatus,
+  onSelectOption,
   onSubmitAnswer,
   onChangeIndex,
   onFinishQuiz,
@@ -54,7 +58,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const submitted = session.answers[currentQuestion.id];
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(
-    submitted ? submitted.selectedIndex : null
+    submitted ? submitted.selectedIndex : session.pendingSelectedIndex ?? null
   );
   const [showHint, setShowHint] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
@@ -64,13 +68,13 @@ export const QuizView: React.FC<QuizViewProps> = ({
   // Sync selected option and reset transient UI state when moving between questions
   useEffect(() => {
     const existing = session.answers[currentQuestion.id];
-    setSelectedIndex(existing ? existing.selectedIndex : null);
+    setSelectedIndex(existing ? existing.selectedIndex : session.pendingSelectedIndex ?? null);
     setShowHint(false);
     setShowConfetti(false);
     submittingQuestionIdRef.current = existing ? currentQuestion.id : null;
     stopSpeaking();
     setIsSpeaking(false);
-  }, [currentQuestion.id, session.answers]);
+  }, [currentQuestion.id, session.answers, session.pendingSelectedIndex]);
 
   useEffect(() => {
     return () => stopSpeaking();
@@ -86,6 +90,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     if (submitted) return; // locked once submitted
     playSound('click', soundEnabled);
     setSelectedIndex(idx);
+    onSelectOption(idx);
   };
 
   const handleSubmit = () => {
@@ -142,17 +147,21 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <button
               type="button"
               onClick={onExitQuiz}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-blue-700 px-2.5 py-1.5 rounded-xl hover:bg-blue-50 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-blue-700 px-2.5 py-1.5 rounded-xl hover:bg-blue-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Exit</span>
+              <span>Pause & Save</span>
             </button>
             <div>
               <div className="font-display font-bold text-slate-900 text-base sm:text-lg leading-tight">
                 {session.title}
               </div>
-              <div className="text-xs font-semibold text-slate-500">
-                Zero negative marking · Learn at your own pace
+              <div className="text-xs font-semibold text-slate-500 flex flex-wrap items-center gap-x-2">
+                <span>Zero negative marking</span>
+                <span aria-hidden="true">·</span>
+                <span className={saveStatus === 'saved' ? 'text-emerald-700' : 'text-blue-600'}>
+                  {saveStatus === 'saved' ? 'Progress saved ✓' : 'Saving progress...'}
+                </span>
               </div>
             </div>
           </div>

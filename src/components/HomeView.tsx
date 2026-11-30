@@ -1,19 +1,23 @@
 import React from 'react';
 import { Play, Sparkles, BarChart3, RotateCcw, Rocket, Flame, Star, Trophy, CheckCircle2, Compass } from 'lucide-react';
 import { motion } from 'motion/react';
-import { AppView, UserProgress } from '../types/quiz';
+import { AppView, QuizSession, UserProgress } from '../types/quiz';
 import { Mascot } from './Mascot';
 import { getPaperChapters, getVerifiedPaperQuestions } from '../data/questions';
 import { getSmartTopicInsights } from '../utils/storage';
 
 interface HomeViewProps {
   progress: UserProgress;
+  resumableSessions?: QuizSession[];
+  onResumeSession?: (session: QuizSession) => void;
   onStartTodaysChallenge: () => void;
   onNavigate: (view: AppView) => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
   progress,
+  resumableSessions = [],
+  onResumeSession,
   onStartTodaysChallenge,
   onNavigate,
 }) => {
@@ -21,6 +25,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const completedCount = progress.completedPaperIds.length;
   const totalPaperCount = getVerifiedPaperQuestions().length;
   const totalChaptersCount = getPaperChapters(20).length;
+  const latestUnfinished = resumableSessions[0] ?? null;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-24 md:pb-12 space-y-8">
@@ -85,6 +90,43 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
       </motion.section>
+
+      {/* Unfinished Quiz Resume Banner */}
+      {latestUnfinished && onResumeSession && (
+        <section className="bg-emerald-50 border border-emerald-200 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-xs font-bold text-emerald-800">
+              Unfinished Quiz Saved · Question {latestUnfinished.currentIndex + 1} of{' '}
+              {latestUnfinished.questions.length}
+            </div>
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
+              Continue: {latestUnfinished.title}
+            </h2>
+            <p className="text-sm font-semibold text-slate-700 tabular-nums">
+              Score: {latestUnfinished.scoreEarned}/{latestUnfinished.totalPossibleMarks}
+              <span aria-hidden="true"> · </span>
+              Completed: {Object.keys(latestUnfinished.answers).length}/
+              {latestUnfinished.questions.length}
+              <span aria-hidden="true"> · </span>
+              Remaining:{' '}
+              {Math.max(
+                0,
+                latestUnfinished.questions.length - Object.keys(latestUnfinished.answers).length
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onResumeSession(latestUnfinished)}
+              className="tactile-btn inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold px-6 py-3 rounded-2xl shadow-[0_4px_0_#047857] cursor-pointer whitespace-nowrap"
+            >
+              <Play className="w-4 h-4 fill-white" />
+              <span>Continue Quiz</span>
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* 4-Column Stats Row */}
       <section aria-label="Your Quick Stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4">

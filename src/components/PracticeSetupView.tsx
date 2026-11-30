@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Rocket, Sparkles, Lightbulb, Shuffle } from 'lucide-react';
 import { Difficulty, Question, Topic, UserProgress } from '../types/quiz';
-import { ALL_TOPICS, getSmartTopicInsights } from '../utils/storage';
+import { ALL_TOPICS, getSmartTopicInsights, loadPreferences, savePreferences } from '../utils/storage';
 import { generatePracticeQuestions } from '../data/practiceGenerator';
 
 interface PracticeSetupViewProps {
   progress: UserProgress;
-  onStartPractice: (title: string, questions: Question[]) => void;
+  onStartPractice: (
+    title: string,
+    questions: Question[],
+    meta?: { topicLabel?: string; difficultyLabel?: Difficulty | 'mixed' }
+  ) => void;
   onBack: () => void;
 }
 
@@ -29,9 +33,29 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
   onStartPractice,
   onBack,
 }) => {
-  const [difficulty, setDifficulty] = useState<Difficulty | 'mixed'>('mixed');
-  const [topic, setTopic] = useState<Topic | 'random'>('random');
-  const [count, setCount] = useState<number>(10);
+  const initialPrefs = loadPreferences().practice;
+  const [difficulty, setDifficulty] = useState<Difficulty | 'mixed'>(initialPrefs.difficulty);
+  const [topic, setTopic] = useState<Topic | 'random'>(initialPrefs.topic);
+  const [count, setCount] = useState<number>(initialPrefs.count);
+
+  const updatePracticeSetting = (
+    nextDiff: Difficulty | 'mixed',
+    nextTopic: Topic | 'random',
+    nextCount: number
+  ) => {
+    setDifficulty(nextDiff);
+    setTopic(nextTopic);
+    setCount(nextCount);
+    const current = loadPreferences();
+    savePreferences({
+      ...current,
+      practice: {
+        difficulty: nextDiff,
+        topic: nextTopic,
+        count: nextCount,
+      },
+    });
+  };
 
   const insights = getSmartTopicInsights(progress);
   const recommendedTopic = insights.practiceTopics[0];
@@ -47,7 +71,10 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
         ? 'Medium'
         : 'Challenge';
     const topicLabel = topic === 'random' ? 'All Topics' : topic;
-    onStartPractice(`Practice More: ${topicLabel} (${diffLabel})`, qs);
+    onStartPractice(`Practice More: ${topicLabel} (${diffLabel})`, qs, {
+      topicLabel,
+      difficultyLabel: difficulty,
+    });
   };
 
   const handleStartRecommended = (recTopic: Topic) => {
@@ -56,7 +83,10 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
       difficulty: 'mixed',
       topic: recTopic,
     });
-    onStartPractice(`Recommended Practice: ${recTopic}`, qs);
+    onStartPractice(`Recommended Practice: ${recTopic}`, qs, {
+      topicLabel: recTopic,
+      difficultyLabel: 'mixed',
+    });
   };
 
   const difficultyCards: {
@@ -151,7 +181,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
                 <button
                   key={card.id}
                   type="button"
-                  onClick={() => setDifficulty(card.id)}
+                  onClick={() => updatePracticeSetting(card.id, topic, count)}
                   className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer ${
                     active
                       ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-200'
@@ -175,7 +205,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
             <button
               type="button"
-              onClick={() => setTopic('random')}
+              onClick={() => updatePracticeSetting(difficulty, 'random', count)}
               className={`p-3.5 rounded-2xl border-2 text-left flex items-center gap-2.5 font-bold text-sm transition-all cursor-pointer ${
                 topic === 'random'
                   ? 'bg-purple-50 border-purple-600 text-purple-950 ring-2 ring-purple-200'
@@ -192,7 +222,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setTopic(t)}
+                  onClick={() => updatePracticeSetting(difficulty, t, count)}
                   className={`p-3.5 rounded-2xl border-2 text-left flex items-center gap-2.5 font-bold text-sm transition-all cursor-pointer ${
                     active
                       ? 'bg-blue-50 border-blue-600 text-blue-950 ring-2 ring-blue-200'
@@ -221,7 +251,7 @@ export const PracticeSetupView: React.FC<PracticeSetupViewProps> = ({
                 <button
                   key={num}
                   type="button"
-                  onClick={() => setCount(num)}
+                  onClick={() => updatePracticeSetting(difficulty, topic, num)}
                   className={`px-6 py-3 rounded-2xl border-2 font-display font-bold text-base tabular-nums transition-all cursor-pointer ${
                     active
                       ? 'bg-emerald-50 border-emerald-600 text-emerald-950 ring-2 ring-emerald-200'
